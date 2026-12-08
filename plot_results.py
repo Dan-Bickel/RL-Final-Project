@@ -1,0 +1,97 @@
+# Plots generated with the help of Claude.
+#
+# Reads the saved log files and makes:
+#   results_<boss>_<key>.png : one plot per method (thin lines = each seed, thick = mean, band = +/- 1 std)
+#   results_<boss>.png       : all methods together (means and bands only, so it stays readable)
+# and prints a summary table.
+#
+# Usage:
+#   python plot_results.py            # uses the default boss below
+#   python plot_results.py secret     # pick a boss
+
+import os
+import sys
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")  # no display needed; just save the figures
+import matplotlib.pyplot as plt
+
+BOSS = sys.argv[1] if len(sys.argv) > 1 else "hard"
+SEEDS = [0, 1, 2]
+LAST_N = 5   # the summary averages the last LAST_N evaluations of each run
+
+# (key used in the plot file name, legend label, log file pattern)
+# Add more methods here later.
+METHODS = [
+    ("ddqn",          "DDQN (no demos)",       "log_{boss}_ddqn_seed{seed}.npy"),
+    ("demos_uniform", "Demos, uniform replay", "log_{boss}_demos_uniform_seed{seed}.npy"),
+]
+
+
+def load_runs(pattern):
+    runs = []
+    for seed in SEEDS:
+        fname = pattern.format(boss=BOSS, seed=seed)
+        if os.path.exists(fname):
+            runs.append(np.load(fname))
+        else:
+            print("Missing {}, skipping".format(fname))
+    return runs
+
+
+def draw(ax, steps, wins, label, color, show_seeds):
+    mean, std = wins.mean(axis=0), wins.std(axis=0)
+    if show_seeds:
+        for w in wins:
+            ax.plot(steps, w, color=color, linewidth=0.8, alpha=0.35)
+    ax.plot(steps, mean, color=color, linewidth=2.2, label="{} (n={})".format(label, len(wins)))
+    ax.fill_between(steps, np.clip(mean - std, 0, 1), np.clip(mean + std, 0, 1), color=color, alpha=0.15)
+
+
+def style(ax, title):
+    ax.set_ylim(-0.03, 1.03)
+    ax.set_xlabel("Environment steps")
+    ax.set_ylabel("Evaluation win rate")
+    ax.set_title(title)
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="lower right")
+
+
+data = []   # (key, label, color, steps, wins)
+for i, (key, label, pattern) in enumerate(METHODS):
+    runs = load_runs(pattern)
+    if runs:
+        steps = runs[0][:, 0]
+        wins = np.stack([r[:, 2] for r in runs])     # column 2 = eval win rate; shape (n_seeds, n_points)
+        data.append((key, label, "C{}".format(i), steps, wins))
+
+# ---- one plot per method ----
+for key, label, color, steps, wins in data:
+    fig, ax = plt.subplots(figsize=(8, 5))
+    draw(ax, steps, wins, label, color, show_seeds=True)
+    style(ax, "Boss fight ({} boss): {}".format(BOSS, label))
+    fig.tight_layout()
+    out = "results_{}_{}.png".format(BOSS, key)
+    fig.savefig(out, dpi=200)
+    plt.close(fig)
+    print("Saved", out)
+
+# ---- all methods together ----
+fig, ax = plt.subplots(figsize=(8, 5))
+for key, label, color, steps, wins in data:
+    draw(ax, steps, wins, label, color, show_seeds=False)
+style(ax, "Boss fight ({} boss): all methods (mean +/- std over seeds)".format(BOSS))
+fig.tight_layout()
+out = "results_{}.png".format(BOSS)
+fig.savefig(out, dpi=200)
+plt.close(fig)
+print("Saved", out)
+
+# ---- summary table ----
+print()
+print("{:24s} {:>26s} {:>26s}".format("Method", "Last {} evals (mean+/-std)".format(LAST_N), "Whole run (mean+/-std)"))
+for key, label, color, steps, wins in data:
+    last = wins[:, -LAST_N:].mean(axis=1)    # one number per seed
+    whole = wins.mean(axis=1)                # one number per seed
+    print("{:24s} {:>15.2f} +/- {:<6.2f} {:>15.2f} +/- {:<6.2f}".format(
+        label, last.mean(), last.std(), whole.mean(), whole.std()))

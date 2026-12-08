@@ -10,6 +10,7 @@ from collections import deque
 import random
 
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+torch.set_num_threads(1)
 
 def save_checkpoint(model, filename):
     """
@@ -251,15 +252,25 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--steps", type=int, default=20000)
     parser.add_argument("--eval_every", type=int, default=1000)
+    parser.add_argument("--demos", type=str, default=None, help="path to a demo .npz file")                   # new
+    parser.add_argument("--name", type=str, default="ddqn", help="method name used in the output file names")  # new
     args = parser.parse_args()
 
     env = BossFightEnv(args.boss, seed=args.seed)
     eval_env = BossFightEnv(args.boss, seed=args.seed + 1000)
     agent = DQNAgent(3, 3, double=True, dueling=True, target_update_freq=500)
 
+    # put the expert demos into the replay buffer before training starts                                     # new
+    if args.demos:                                                                                            # new
+        d = np.load(args.demos)                                                                               # new
+        for s, a, r, s2, done in zip(d["states"], d["actions"], d["rewards"],                                 # new
+                                     d["next_states"], d["dones"]):                                           # new
+            agent.memory.add(s, a, r, s2, done)                                                               # new
+        print("Loaded demos: replay buffer now holds {} transitions".format(len(agent.memory)))              # new
+
     log = agent.train(env, eval_env, seed=args.seed, total_steps=args.steps,
                       eval_every=args.eval_every, eps_decay_steps=args.steps // 2,
                       learn_every=1,
-                      checkpoint_name=f"best_{args.boss}_seed{args.seed}.pt")
+                      checkpoint_name=f"best_{args.boss}_{args.name}_seed{args.seed}.pt")
 
-    np.save(f"log_{args.boss}_ddqn_seed{args.seed}.npy", log)
+    np.save(f"log_{args.boss}_{args.name}_seed{args.seed}.npy", log)
