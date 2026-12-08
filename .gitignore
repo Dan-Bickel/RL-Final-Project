@@ -1,3 +1,5 @@
 __pycache__/
 *.pt
 log_*.npy
+__pycache__/
+*.pt
