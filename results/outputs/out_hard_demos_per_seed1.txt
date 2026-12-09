@@ -1,0 +1,24 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Loaded demos: replay buffer now holds 3764 transitions
+Step 1000, eps 0.91, train -1.00, eval 0.08, timeouts 0.00
+Step 2000, eps 0.81, train -1.00, eval 0.94, timeouts 0.00
+Step 3000, eps 0.72, train -1.00, eval 0.00, timeouts 0.98
+Step 4000, eps 0.62, train -1.00, eval 0.50, timeouts 0.46
+Step 5000, eps 0.53, train -1.00, eval 0.00, timeouts 1.00
+Step 6000, eps 0.43, train -0.96, eval 0.04, timeouts 0.90
+Step 7000, eps 0.33, train -0.96, eval 0.00, timeouts 1.00
+Step 8000, eps 0.24, train -0.98, eval 0.06, timeouts 0.94
+Step 9000, eps 0.15, train -0.90, eval 0.00, timeouts 1.00
+Step 10000, eps 0.05, train -0.74, eval 0.52, timeouts 0.42
+Step 11000, eps 0.05, train -0.60, eval 0.24, timeouts 0.76
+Step 12000, eps 0.05, train -0.50, eval 0.04, timeouts 0.96
+Step 13000, eps 0.05, train -0.36, eval 0.02, timeouts 0.98
+Step 14000, eps 0.05, train -0.28, eval 0.00, timeouts 1.00
+Step 15000, eps 0.05, train -0.12, eval 0.02, timeouts 0.92
+Step 16000, eps 0.05, train -0.10, eval 0.00, timeouts 0.96
+Step 17000, eps 0.05, train -0.04, eval 0.00, timeouts 1.00
+Step 18000, eps 0.05, train 0.02, eval 0.00, timeouts 1.00
+Step 19000, eps 0.05, train 0.02, eval 0.00, timeouts 1.00
+Step 20000, eps 0.05, train 0.02, eval 0.00, timeouts 0.96

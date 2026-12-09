@@ -1,0 +1,23 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Step 1000, eps 0.91, train -1.00, eval 0.00
+Step 2000, eps 0.81, train -1.00, eval 0.00
+Step 3000, eps 0.72, train -1.00, eval 0.00
+Step 4000, eps 0.62, train -1.00, eval 0.82
+Step 5000, eps 0.53, train -0.98, eval 0.24
+Step 6000, eps 0.43, train -0.98, eval 0.00
+Step 7000, eps 0.33, train -0.96, eval 0.74
+Step 8000, eps 0.24, train -0.96, eval 0.88
+Step 9000, eps 0.15, train -0.84, eval 0.00
+Step 10000, eps 0.05, train -0.70, eval 1.00
+Step 11000, eps 0.05, train -0.56, eval 0.96
+Step 12000, eps 0.05, train -0.26, eval 0.96
+Step 13000, eps 0.05, train 0.06, eval 1.00
+Step 14000, eps 0.05, train 0.20, eval 1.00
+Step 15000, eps 0.05, train 0.42, eval 0.96
+Step 16000, eps 0.05, train 0.52, eval 1.00
+Step 17000, eps 0.05, train 0.48, eval 0.94
+Step 18000, eps 0.05, train 0.52, eval 0.92
+Step 19000, eps 0.05, train 0.52, eval 0.48
+Step 20000, eps 0.05, train 0.56, eval 0.00

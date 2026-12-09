@@ -18,6 +18,9 @@ import matplotlib.pyplot as plt
 
 BOSS = sys.argv[1] if len(sys.argv) > 1 else "hard"
 SEEDS = [0, 1, 2]
+LOG_DIR = "results/logs"
+PLOT_DIR = "results/plots"
+os.makedirs(PLOT_DIR, exist_ok=True)
 LAST_N = 5   # the summary averages the last LAST_N evaluations of each run
 
 # (key used in the plot file name, legend label, log file pattern)
@@ -34,7 +37,7 @@ METHODS = [
 def load_runs(pattern):
     runs = []
     for seed in SEEDS:
-        fname = pattern.format(boss=BOSS, seed=seed)
+        fname = os.path.join(LOG_DIR, pattern.format(boss=BOSS, seed=seed))
         if os.path.exists(fname):
             runs.append(np.load(fname))
         else:
@@ -74,7 +77,7 @@ for key, label, color, steps, wins in data:
     draw(ax, steps, wins, label, color, show_seeds=True)
     style(ax, "Boss fight ({} boss): {}".format(BOSS, label))
     fig.tight_layout()
-    out = "results_{}_{}.png".format(BOSS, key)
+    out = os.path.join(PLOT_DIR, "results_{}_{}.png".format(BOSS, key))
     fig.savefig(out, dpi=200)
     plt.close(fig)
     print("Saved", out)
@@ -85,7 +88,7 @@ for key, label, color, steps, wins in data:
     draw(ax, steps, wins, label, color, show_seeds=False)
 style(ax, "Boss fight ({} boss): all methods (mean +/- std over seeds)".format(BOSS))
 fig.tight_layout()
-out = "results_{}.png".format(BOSS)
+out = os.path.join(PLOT_DIR, "results_{}.png".format(BOSS))
 fig.savefig(out, dpi=200)
 plt.close(fig)
 print("Saved", out)

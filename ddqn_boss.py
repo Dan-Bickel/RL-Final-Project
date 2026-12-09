@@ -1,3 +1,4 @@
+import os
 import numpy as np
 from boss_env import BossFightEnv
 import torch
@@ -389,9 +390,11 @@ if __name__ == "__main__":
 
         print("Loaded demos: replay buffer now holds {} transitions".format(len(agent.memory)))
 
+    os.makedirs("results/logs", exist_ok=True)
+    os.makedirs("checkpoints", exist_ok=True)
     log = agent.train(env, eval_env, seed=args.seed, total_steps=args.steps,
                       eval_every=args.eval_every, eps_decay_steps=args.steps // 2,
                       learn_every=1,
-                      checkpoint_name=f"best_{args.boss}_{args.name}_seed{args.seed}.pt")
+                      checkpoint_name=f"checkpoints/best_{args.boss}_{args.name}_seed{args.seed}.pt")
 
-    np.save(f"log_{args.boss}_{args.name}_seed{args.seed}.npy", log)
+    np.save(f"results/logs/log_{args.boss}_{args.name}_seed{args.seed}.npy", log)
