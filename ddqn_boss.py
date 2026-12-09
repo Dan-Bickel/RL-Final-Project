@@ -1,8 +1,6 @@
 import numpy as np
 from boss_env import BossFightEnv
-
-# Models and computation
-import torch # will use pyTorch to handle NN
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optim
@@ -23,8 +21,6 @@ def save_checkpoint(model, filename):
     """
     torch.save(model.state_dict(), filename)
 
-
-######################## Your code ##################################### ‌
 
 # Some code has been reused from the notes
 
@@ -56,6 +52,82 @@ class ReplayBuffer:
     def __len__(self):
 
         return len(self.memory)
+
+
+class PrioritizedReplayBuffer:
+    """Replay buffer that samples by priority. Demo transitions get a priority bonus and are never overwritten."""
+
+    def __init__(self, capacity, state_size, alpha=0.6, demo_bonus=1.0, priority_eps=1e-3):
+
+        self.capacity = capacity
+        self.alpha = alpha
+        self.demo_bonus = demo_bonus
+        self.priority_eps = priority_eps
+        self.states = np.zeros((capacity, state_size), dtype=np.float32)
+        self.actions = np.zeros(capacity, dtype=np.int64)
+        self.rewards = np.zeros(capacity, dtype=np.float32)
+        self.next_states = np.zeros((capacity, state_size), dtype=np.float32)
+        self.dones = np.zeros(capacity, dtype=np.float32)
+        self.priorities = np.zeros(capacity, dtype=np.float64)
+        self.is_demo = np.zeros(capacity, dtype=bool)
+        self.size = 0
+        self.pos = 0
+        self.n_demo = 0
+        self.max_priority = 1.0
+
+
+    def add(self, state, action, reward, next_state, done, demo=False):
+
+        i = self.pos
+        self.states[i] = state
+        self.actions[i] = action
+        self.rewards[i] = reward
+        self.next_states[i] = next_state
+        self.dones[i] = float(done)
+        self.is_demo[i] = demo
+        self.priorities[i] = self.max_priority + (self.demo_bonus if demo else 0.0)
+
+        if demo:
+            self.n_demo += 1
+
+        self.pos += 1
+
+        if self.pos >= self.capacity:
+            self.pos = self.n_demo
+
+        self.size = max(self.size, self.pos)
+
+
+    def sample(self, batch_size, beta):
+
+        scaled = self.priorities[:self.size] ** self.alpha
+        probs = scaled / scaled.sum()
+        idx = np.random.choice(self.size, batch_size, p=probs)
+
+        weights = (self.size * probs[idx]) ** (-beta)
+        weights = weights / weights.max()
+
+        states = torch.tensor(self.states[idx], dtype=torch.float32, device=device)
+        actions = torch.tensor(self.actions[idx], dtype=torch.long, device=device).unsqueeze(1)
+        rewards = torch.tensor(self.rewards[idx], dtype=torch.float32, device=device).unsqueeze(1)
+        next_states = torch.tensor(self.next_states[idx], dtype=torch.float32, device=device)
+        dones = torch.tensor(self.dones[idx], dtype=torch.float32, device=device).unsqueeze(1)
+        weights = torch.tensor(weights, dtype=torch.float32, device=device).unsqueeze(1)
+
+        return states, actions, rewards, next_states, dones, idx, weights
+
+
+    def update_priorities(self, idx, td_errors):
+
+        new = np.abs(td_errors) + self.priority_eps
+        self.max_priority = max(self.max_priority, float(new.max()))
+        self.priorities[idx] = new + self.demo_bonus * self.is_demo[idx]
+
+
+    def __len__(self):
+
+        return self.size
+
 
 class QNetwork(nn.Module):
 
@@ -107,7 +179,8 @@ class DQNAgent():
 
     def __init__(self, state_size, action_size, batch_size=64, lr=1e-3,
                  gamma=0.99, target_update_freq=1000, buffer_capacity=50000,
-                 double=False, dueling=False):
+                 double=False, dueling=False, prioritized=False, alpha=0.6,
+                 beta_start=0.4, demo_bonus=1.0, margin=0.0, margin_size=0.8):
 
         self.state_size = state_size
         self.action_size = action_size
@@ -122,6 +195,17 @@ class DQNAgent():
         self.target_network = Net(state_size, action_size).to(device)
         self.target_network.load_state_dict(self.qnetwork.state_dict())
         self.optimizer = optim.RMSprop(self.qnetwork.parameters(), lr=self.lr)
+        self.prioritized = prioritized
+        self.beta_start = beta_start
+        self.beta = beta_start
+        self.margin = margin
+        self.margin_size = margin_size
+
+        if prioritized:
+            self.memory = PrioritizedReplayBuffer(buffer_capacity, state_size, alpha=alpha, demo_bonus=demo_bonus)
+
+        else:
+            self.memory = ReplayBuffer(buffer_capacity)
 
 
     def epsilon_greedy_action(self, state, eps):
@@ -154,6 +238,7 @@ class DQNAgent():
     def evaluate(self, env, n_rollouts=50):
         """Play greedy games and return the fraction of games won."""
         wins = 0
+        timeouts = 0
 
         for _ in range(n_rollouts):
 
@@ -166,6 +251,9 @@ class DQNAgent():
                 state, reward, done, info = env.step(action)
 
             wins += info["won"]
+            timeouts += info.get("timeout", False)
+
+        self.last_timeouts = timeouts / n_rollouts
 
         return wins / n_rollouts
 
@@ -186,6 +274,7 @@ class DQNAgent():
         for step in range(1, total_steps + 1):
 
             eps = max(eps_end, eps_start - (eps_start - eps_end) * step / eps_decay_steps)
+            self.beta = self.beta_start + (1.0 - self.beta_start) * step / total_steps
             action = self.epsilon_greedy_action(state, eps)
             next_state, reward, done, _ = env.step(action)
             self.memory.add(state, action, reward, next_state, done)
@@ -209,7 +298,7 @@ class DQNAgent():
                 eval_avg = self.evaluate(eval_env)
                 train_avg = np.mean(episode_returns[-100:]) if episode_returns else np.nan
                 log.append((step, train_avg, eval_avg))
-                print(f"Step {step}, eps {eps:.2f}, train {train_avg:.2f}, eval {eval_avg:.2f}")
+                print(f"Step {step}, eps {eps:.2f}, train {train_avg:.2f}, eval {eval_avg:.2f}, timeouts {self.last_timeouts:.2f}")
 
                 if eval_avg > best_eval:
 
@@ -224,7 +313,11 @@ class DQNAgent():
         if len(self.memory) < self.batch_size:
             return
 
-        states, actions, rewards, next_states, dones = self.memory.sample(self.batch_size)
+        if self.prioritized:
+            states, actions, rewards, next_states, dones, idx, weights = self.memory.sample(self.batch_size, self.beta)
+
+        else:
+            states, actions, rewards, next_states, dones = self.memory.sample(self.batch_size)
 
         if self.double:
 
@@ -232,15 +325,35 @@ class DQNAgent():
             q_max_next_states = self.target_network(next_states).gather(1, best_actions).detach()
 
         else:
+
             q_next_states = self.target_network(next_states).detach()
             q_max_next_states = q_next_states.max(1)[0].unsqueeze(1)
 
         q_targets = rewards + (self.gamma * q_max_next_states * (1 - dones))
-        q_predicted = self.qnetwork(states).gather(1, actions)
-        loss = F.mse_loss(q_predicted, q_targets)
+        q_all = self.qnetwork(states)
+        q_predicted = q_all.gather(1, actions)
+        td_errors = q_targets - q_predicted
+
+        if self.prioritized:
+            loss = (weights * td_errors.pow(2)).mean()
+
+        else:
+            loss = F.mse_loss(q_predicted, q_targets)
+
+        if self.margin > 0:
+
+            is_demo = torch.tensor(self.memory.is_demo[idx], dtype=torch.float32, device=device)
+            margins = torch.full_like(q_all, self.margin_size)
+            margins.scatter_(1, actions, 0.0)
+            expert_loss = (q_all + margins).max(1)[0] - q_predicted.squeeze(1)
+            loss = loss + self.margin * (expert_loss * is_demo).mean()
+
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()
+
+        if self.prioritized:
+            self.memory.update_priorities(idx, td_errors.detach().cpu().numpy().squeeze(1))
 
 
 if __name__ == "__main__":
@@ -252,21 +365,29 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--steps", type=int, default=20000)
     parser.add_argument("--eval_every", type=int, default=1000)
-    parser.add_argument("--demos", type=str, default=None, help="path to a demo .npz file")                   # new
-    parser.add_argument("--name", type=str, default="ddqn", help="method name used in the output file names")  # new
+    parser.add_argument("--demos", type=str, default=None, help="path to a demo .npz file")
+    parser.add_argument("--name", type=str, default="ddqn", help="method name used in the output file names")
+    parser.add_argument("--prioritized", action="store_true", help="use prioritized replay")
+    parser.add_argument("--margin", type=float, default=0.0, help="weight of the margin loss on demos (needs --prioritized)")
     args = parser.parse_args()
+    assert args.margin == 0 or args.prioritized, "--margin needs --prioritized"
 
     env = BossFightEnv(args.boss, seed=args.seed)
     eval_env = BossFightEnv(args.boss, seed=args.seed + 1000)
-    agent = DQNAgent(3, 3, double=True, dueling=True, target_update_freq=500)
+    agent = DQNAgent(3, 3, double=True, dueling=True, target_update_freq=500,
+                     prioritized=args.prioritized, margin=args.margin)
 
-    # put the expert demos into the replay buffer before training starts                                     # new
-    if args.demos:                                                                                            # new
-        d = np.load(args.demos)                                                                               # new
-        for s, a, r, s2, done in zip(d["states"], d["actions"], d["rewards"],                                 # new
-                                     d["next_states"], d["dones"]):                                           # new
-            agent.memory.add(s, a, r, s2, done)                                                               # new
-        print("Loaded demos: replay buffer now holds {} transitions".format(len(agent.memory)))              # new
+    if args.demos:
+        d = np.load(args.demos)
+        for s, a, r, s2, done in zip(d["states"], d["actions"], d["rewards"],
+                                     d["next_states"], d["dones"]):
+            if args.prioritized:
+                agent.memory.add(s, a, r, s2, done, demo=True)
+
+            else:
+                agent.memory.add(s, a, r, s2, done)
+
+        print("Loaded demos: replay buffer now holds {} transitions".format(len(agent.memory)))
 
     log = agent.train(env, eval_env, seed=args.seed, total_steps=args.steps,
                       eval_every=args.eval_every, eps_decay_steps=args.steps // 2,

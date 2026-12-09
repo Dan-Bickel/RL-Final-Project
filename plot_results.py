@@ -25,6 +25,9 @@ LAST_N = 5   # the summary averages the last LAST_N evaluations of each run
 METHODS = [
     ("ddqn",          "DDQN (no demos)",       "log_{boss}_ddqn_seed{seed}.npy"),
     ("demos_uniform", "Demos, uniform replay", "log_{boss}_demos_uniform_seed{seed}.npy"),
+    ("ddqn_per",   "DDQN + PER (no demos)", "log_{boss}_ddqn_per_seed{seed}.npy"),
+    ("demos_per",  "Demos + PER",           "log_{boss}_demos_per_seed{seed}.npy"),
+    ("demos_per_margin", "Demos + PER + margin loss", "log_{boss}_demos_per_margin_seed{seed}.npy"),
 ]
 
 
