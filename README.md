@@ -15,6 +15,9 @@ Reinforcement Learning" (DQfD).
 | `expert.py` | Hand-written rule-based expert player, win-rate checks, demo recorder |
 | `demos_hard.npz`, `demos_secret.npz` | Recorded expert games (winning games only) |
 | `ddqn_boss.py` | Dueling Double DQN with optional demos, prioritized replay, and margin loss |
+| `value_boss.py` | Discretized empirical value iteration for the boss environment |
+| `qlearn_boss.py` | Tabular Q-learning on a discretized boss environment |
+| `ppo_boss.py` | PPO with a KL-penalty on the boss environment |
 | `plot_results.py` | Reads the logs and makes the plots and summary table |
 | `results/logs/` | Training logs (`.npy`): step, average train return, eval win rate |
 | `results/outputs/` | Text output of each training run |
@@ -100,6 +103,27 @@ Then make the plots and summary table:
 ```
 python plot_results.py hard
 python plot_results.py secret
+```
+
+For discretized value iteration:
+
+```
+python value_boss.py --boss hard --seed 0 --name value --steps 200
+python value_boss.py --boss secret --seed 0 --name value --steps 200
+```
+
+For tabular Q-learning:
+
+```
+python qlearn_boss.py --boss hard --seed 0 --name qlearn --steps 30000
+python qlearn_boss.py --boss secret --seed 0 --name qlearn --steps 30000
+```
+
+For PPO-KL:
+
+```
+python ppo_boss.py --boss hard --seed 0 --name ppo --steps 30000
+python ppo_boss.py --boss secret --seed 0 --name ppo --steps 30000
 ```
 
 ## Results

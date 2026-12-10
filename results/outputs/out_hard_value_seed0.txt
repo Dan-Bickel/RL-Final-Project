@@ -1,0 +1,37 @@
+Building transitions: 0/2541
+Building transitions: 100/2541
+Building transitions: 200/2541
+Building transitions: 300/2541
+Building transitions: 400/2541
+Building transitions: 500/2541
+Building transitions: 600/2541
+Building transitions: 700/2541
+Building transitions: 800/2541
+Building transitions: 900/2541
+Building transitions: 1000/2541
+Building transitions: 1100/2541
+Building transitions: 1200/2541
+Building transitions: 1300/2541
+Building transitions: 1400/2541
+Building transitions: 1500/2541
+Building transitions: 1600/2541
+Building transitions: 1700/2541
+Building transitions: 1800/2541
+Building transitions: 1900/2541
+Building transitions: 2000/2541
+Building transitions: 2100/2541
+Building transitions: 2200/2541
+Building transitions: 2300/2541
+Building transitions: 2400/2541
+Building transitions: 2500/2541
+Iteration 1, delta 1.000000, mean value 0.054, eval 0.000
+Iteration 10, delta 0.380960, mean value 0.249, eval 0.140
+Iteration 20, delta 0.282163, mean value 0.428, eval 1.000
+Iteration 30, delta 0.200906, mean value 0.593, eval 1.000
+Iteration 40, delta 0.161334, mean value 0.737, eval 1.000
+Iteration 50, delta 0.067754, mean value 0.793, eval 1.000
+Converged after 56 iterations (delta 0.000023)
+Greedy policy counts:
+  attack: 1411
+  defend: 125
+  heal: 1005

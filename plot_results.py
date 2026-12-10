@@ -3,6 +3,9 @@
 # Reads the saved log files and makes:
 #   results_<boss>_<key>.png : one plot per method (thin lines = each seed, thick = mean, band = +/- 1 std)
 #   results_<boss>.png       : all methods together (means and bands only, so it stays readable)
+#   results_<boss>_value.png : value iteration mean win rate and +/- 1 std over seeds
+#   results_<boss>_qlearn.png : Q-learning mean win rate and +/- 1 std over seeds
+#   results_<boss>_ppo.png   : PPO KL-penalty mean win rate and +/- 1 std over seeds
 # and prints a summary table.
 #
 # Usage:
@@ -63,6 +66,62 @@ def style(ax, title):
     ax.legend(loc="lower right")
 
 
+def draw_independent_method(ax, method, label, color):
+    runs = []
+    for seed in SEEDS:
+        fname = os.path.join(
+            LOG_DIR,
+            "log_{}_{}_seed{}.npy".format(BOSS, method, seed),
+        )
+        if os.path.exists(fname):
+            runs.append(np.load(fname))
+        else:
+            print("Missing {}, skipping".format(fname))
+
+    if not runs:
+        return
+
+    common_steps = set(runs[0][:, 0])
+    for r in runs[1:]:
+        common_steps.intersection_update(r[:, 0])
+    evaluation_steps = np.array(sorted(common_steps))
+
+    aligned_wins = []
+    for r in runs:
+        by_step = {float(step): float(win) for step, _, win in r}
+        aligned_wins.append(
+            np.array([by_step[float(step)] for step in evaluation_steps])
+        )
+    wins = aligned_wins
+
+    wins = np.stack(wins)
+    mean = wins.mean(axis=0)
+    std = wins.std(axis=0)
+
+    for seed_wins in wins:
+        ax.plot(
+            evaluation_steps,
+            seed_wins,
+            color=color,
+            linewidth=0.8,
+            alpha=0.35,
+        )
+    ax.plot(
+        evaluation_steps,
+        mean,
+        color=color,
+        linewidth=2.2,
+        label="{} (n={})".format(label, len(wins)),
+    )
+    ax.fill_between(
+        evaluation_steps,
+        np.clip(mean - std, 0, 1),
+        np.clip(mean + std, 0, 1),
+        color=color,
+        alpha=0.15,
+    )
+
+
 data = []   # (key, label, color, steps, wins)
 for i, (key, label, pattern) in enumerate(METHODS):
     runs = load_runs(pattern)
@@ -89,6 +148,66 @@ for key, label, color, steps, wins in data:
 style(ax, "Boss fight ({} boss): all methods (mean +/- std over seeds)".format(BOSS))
 fig.tight_layout()
 out = os.path.join(PLOT_DIR, "results_{}.png".format(BOSS))
+fig.savefig(out, dpi=200)
+plt.close(fig)
+print("Saved", out)
+
+# ---- value iteration only ----
+fig, ax = plt.subplots(figsize=(8, 5))
+draw_independent_method(ax, "value", "Value iteration", "C5")
+ax.set_ylim(-0.03, 1.03)
+ax.set_xlabel("Value iteration sweep")
+ax.set_ylabel("Evaluation win rate")
+ax.set_title(
+    "Boss fight ({} boss): value iteration (mean +/- std over seeds)".format(
+        BOSS
+    )
+)
+ax.grid(True, alpha=0.3)
+if ax.lines:
+    ax.legend(loc="lower right")
+fig.tight_layout()
+out = os.path.join(PLOT_DIR, "results_{}_value.png".format(BOSS))
+fig.savefig(out, dpi=200)
+plt.close(fig)
+print("Saved", out)
+
+# ---- Q-learning only ----
+fig, ax = plt.subplots(figsize=(8, 5))
+draw_independent_method(ax, "qlearn", "Q-learning", "C6")
+ax.set_ylim(-0.03, 1.03)
+ax.set_xlabel("Environment steps")
+ax.set_ylabel("Evaluation win rate")
+ax.set_title(
+    "Boss fight ({} boss): Q-learning (mean +/- std over seeds)".format(
+        BOSS
+    )
+)
+ax.grid(True, alpha=0.3)
+if ax.lines:
+    ax.legend(loc="lower right")
+fig.tight_layout()
+out = os.path.join(PLOT_DIR, "results_{}_qlearn.png".format(BOSS))
+fig.savefig(out, dpi=200)
+plt.close(fig)
+print("Saved", out)
+
+# ---- PPO KL-penalty only ----
+fig, ax = plt.subplots(figsize=(8, 5))
+draw_independent_method(ax, "ppo", "PPO KL-penalty", "C7")
+ax.set_ylim(-0.03, 1.03)
+ax.set_xlabel("Environment steps")
+ax.set_ylabel("Evaluation win rate")
+ax.set_title(
+    "Boss fight ({} boss): PPO KL-penalty (mean +/- std over seeds)".format(
+        BOSS
+    )
+)
+ax.grid(True, alpha=0.3)
+if ax.lines:
+    ax.legend(loc="lower right")
+fig.tight_layout()
+out = os.path.join(PLOT_DIR, "results_{}_ppo.png".format(BOSS))
 fig.savefig(out, dpi=200)
 plt.close(fig)
 print("Saved", out)
